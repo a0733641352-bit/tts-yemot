@@ -1,0 +1,53 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>××××¤× ×§×¨××× ××ª ×××××ª ×××©××</title>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700&family=Assistant:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#101b26);--card:light-dark(#fff,#192938);--ink:light-dark(#152536,#e8eef4);--acc:light-dark(#0b5d66,#5cc4c9)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Assistant,Arial,sans-serif}
+main{max-width:44rem;margin:auto;padding:1.5rem 1rem}
+h1,h2{font-family:'Frank Ruhl Libre',serif}h1{border-bottom:4px double var(--acc);padding-bottom:.3rem}
+section{background:var(--card);padding:1rem 1.2rem;margin-top:1rem;border-radius:6px}
+label{display:block;margin-top:.7rem;font-weight:600}
+input,select,textarea{box-sizing:border-box;width:100%;padding:.55rem;font:inherit;border:1px solid #8899aa;border-radius:4px;background:transparent;color:inherit}
+input[type=checkbox]{width:auto}
+button{margin:.8rem 0 0 .5rem;padding:.55rem 1.2rem;font:inherit;font-weight:600;border:0;border-radius:4px;background:var(--acc);color:var(--card);cursor:pointer}
+button:disabled{opacity:.5}audio{width:100%}pre{white-space:pre-wrap;font:inherit}a{color:var(--acc);margin-left:1rem}
+</style></head><body><main>
+<h1>××××¤× ×§×¨××× ××ª ×××××ª ×××©××</h1>
+<section><label for="text">××§×¡× ××§×¨××× ××ª</label><textarea id="text" rows="8"></textarea><small id="count"></small>
+<label for="voice">×§××</label><select id="voice"></select>
+<label for="model">××××</label><select id="model"></select>
+<label for="style">×¡×× ×× ××§×¨×× (×× ××××, ×× ×××§×¨×)</label><input id="style" placeholder="calm, clear, slow">
+<button id="gen">××¤×§ ×§×¨××× ××ª</button></section>
+<p id="status" role="status"></p>
+<section id="result" hidden><h2>×××× ×</h2><audio id="player" controls></audio label>
+<label for="folder">×©××××ª ××©××¢×ª ×§××¦××</label><input id="folder" dir="ltr">
+<label for="filename">×©× ×§×××¥ (×¨××§ = ×××¡×¤×¨ ××¤× ×× ×××)</label><input id="filename" dir="ltr" placeholder="010.wav">
+<label><input type="checkbox" id="overwrite"> ×××¨××¡ ×§×××¥ ×§××× ××©× ××</label>
+<button id="suggest">××¦×¢ ×©× ×¤× ××</button><button id="up">×©×××¨ ××©××××</button>
+<h2>×ª××××</h2><pre id="transcript"></pre><button id="copy">××¢×ª×§ ×ª××××</button>
+<p><a id="txt">×××¨× TXT</a><a id="json">×××¨× JSON</a><a id="wav">×××¨× WAV</a></p><pre id="meta"></pre></section>
+</main><script>
+const $=id=>document.getElementById(id);let job;
+const say=m=>$('status').textContent=m;
+async function api(url,body){
+ const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'×©×××× '+r.status);return d}
+function show(d){job=d;$('result').hidden=false;$('transcript').textContent=d.transcript;
+ for(const k of ['txt','json','wav'])$(k).href=`/api/jobs/${d.id}/${k}`;
+ $('meta').textContent=`××××: ${d.id}\n×§××: ${d.voice}\n××××: ${d.model}\n×××§××: ${d.chunks}\n×××: ${new Date(d.created).toLocaleString('he-IL')}\n× ×ª××: ${d.yemot_path|'-'}\n×¡××××¡: ${d.status}`}
+async function run(btn,msg,fn){btn.disabled=true;say(msg);try{say(await fn())}catch(e){say(e.message)}btn.disabled=false}
+$('gen').onclick=()=>run($('gen'),'××¤××§, × × ××××ª××â¦',async()=>{
+ show(await api('/api/generate',{text:$('text').value,voice:$('voice').value,model:$('model').value,style:$('style').value}));
+ $('player').src=`/api/jobs/${job.id}/wav`;return '××§×¨××× ××ª ×××× ×'});
+$('suggest').onclick=()=>run($('suggest'),'××××§ ××©××××â¦',async()=>{
+ $('filename').value=(await api('/api/next-name?folder='+encodeURIComponent($('folder').value))).filename;return '× ××¦× ×©× ×¤× ××'});
+$('up').onclick=()=>run($('up'),'××¢×× ×××××ª ×××©××â¦',async()=>{
+ show(await api(`/api/jobs/${job.id}/upload`,{folder:$('folder').value,filename:$('filename').value,overwrite:$('overwrite').checked}));
+ $('overwrite').checked=false;return '× ×©××¨: '+job.yemot_path});
+$('copy').onclick=()=>navigator.clipboard.writeText(job.transcript).then(()=>say('××ª×××× ×××¢×ª×§'));
+$('text').oninput=()=>$('count').textContent=$('text').value.length+' ×ª××××';
+api('/api/options').then(o=>{for(const[id,list]of[['voice',o.voices],['model',o.models]]){
+ for(const v of list)$(id).add(new Option(v,v));$(id).value=o[id]}$('folder').value=o.folder;$('text').maxLength=o.max}).catch(e=>say(e.message));
+</script></body></html>
