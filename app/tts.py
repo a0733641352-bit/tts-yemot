@@ -16,7 +16,7 @@ def _transient(e):
 def _one(client, chunk, voice, model, style):
     part = {"text": chunk}
     if style:
-        part["speech_metadata"] = {"style": style}  # ×× ××××ª ×¡×× ××, ×× ×××§×¨××ª
+        part["speech_metadata"] = {"style": style}  # הנחיית סגנון, לא מוקראת
     r = client.models.generate_content(
         model=model,
         contents=[{"role": "user", "parts": [part]}],
@@ -27,26 +27,26 @@ def _one(client, chunk, voice, model, style):
     except (AttributeError, IndexError, TypeError):
         data = None
     if not data:
-        raise RuntimeError("Gemini ×× ×××××¨ ×©××¢")
+        raise RuntimeError("Gemini לא החזיר שמע")
     return data
 
 def _frames(data):
-    if data[:4] != b"RIFF":  # PCM ×××××: 24kHz, ××× ×, 16 ×××
+    if data[:4] != b"RIFF":  # PCM גולמי: 24kHz, מונו, 16 ביט
         return (1, 2, 24000), data
     with wave.open(io.BytesIO(data)) as w:
         return (w.getnchannels(), w.getsampwidth(), w.getframerate()), w.readframes(w.getnframes())
 
 def synthesize(script: str, voice: str, model: str, style: str = ""):
-    """×××××¨ (wav_bytes, chunks)."""
+    """מחזיר (wav_bytes, chunks)."""
     if not config.GEMINI_API_KEY:
-        raise RuntimeError("××¡×¨ GEMINI_API_KEY")
+        raise RuntimeError("חסר GEMINI_API_KEY")
     client = genai.Client(api_key=config.GEMINI_API_KEY)
     chunks = text.split(script, config.CHUNK_CHARS)
     params, frames = None, []
     for chunk in chunks:
         p, f = _frames(retry(lambda: _one(client, chunk, voice, model, style), _transient, base=5))
         if params and p != params:
-            raise RuntimeError("×¤××¨×× ×©××¢ ×× ×××× ××× ××××§××")
+            raise RuntimeError("פורמט שמע לא אחיד בין החלקים")
         params = p
         frames.append(f)
     out = io.BytesIO()
