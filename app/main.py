@@ -17,11 +17,11 @@ security = HTTPBasic()
 
 def auth(c: HTTPBasicCredentials = Depends(security)):
     if not config.APP_PASSWORD:
-        raise HTTPException(503, "××© ××××××¨ APP_PASSWORD")
+        raise HTTPException(503, "יש להגדיר APP_PASSWORD")
     user = secrets.compare_digest(c.username.encode(), config.APP_USER.encode())
     pw = secrets.compare_digest(c.password.encode(), config.APP_PASSWORD.encode())
     if not (user and pw):
-        raise HTTPException(401, "×¤×¨×× ×× ××¡× ×©×××××", {"WWW-Authenticate": "Basic"})
+        raise HTTPException(401, "פרטי כניסה שגויים", {"WWW-Authenticate": "Basic"})
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 private = [Depends(auth)]
@@ -41,7 +41,7 @@ def job(job_id):
     try:
         return store.load(job_id)
     except KeyError:
-        raise HTTPException(404, "×××¤×§× ×× × ××¦×× (×××ª×× ×©××©×¨×ª ×××¤×¢× ××××©)")
+        raise HTTPException(404, "ההפקה לא נמצאה (ייתכן שהשרת הופעל מחדש)")
 
 @app.get("/healthz")
 def health():
@@ -60,16 +60,16 @@ def options():
 def generate(req: Generate):
     script = text.clean(req.text)
     if req.voice not in config.VOICES or req.model not in config.MODELS or not script:
-        raise HTTPException(422, "×§×× ×××× ×× ××§×¡× ×× ×ª×§×× ××")
+        raise HTTPException(422, "קול מודל או טקסט לא תקינים")
     try:
         wav, chunks = tts.synthesize(script, req.voice, req.model, req.style.strip())
     except errors.APIError as e:
         log.error("Gemini error %s", e.code)
-        msg = "××¨××× ××××¡×ª ××©××× ×××× ×××ª. × ×¡× ×©×× ×××××¨ ×××ª×¨" if e.code == 429 else f"×©××××ª Gemini ({e.code})"
+        msg = "חריגה ממכסת השכבה החינמית. נסו שוב מאוחר יותר" if e.code == 429 else f"שגיאת Gemini ({e.code})"
         raise HTTPException(429 if e.code == 429 else 502, msg)
     except Exception as e:
         log.error("TTS failed: %s", type(e).__name__)
-        raise HTTPException(502, str(e) if isinstance(e, RuntimeError) else "××¤×§×ª ××©××¢ × ××©××")
+        raise HTTPException(502, str(e) if isinstance(e, RuntimeError) else "הפקת השמע נכשלה")
     return store.create(wav, voice=req.voice, model=req.model, style=req.style,
                         transcript="\n".join(chunks), chunks=len(chunks))
 
@@ -85,9 +85,9 @@ def upload(job_id: str, req: Upload):
     meta = job(job_id)
     try:
         saved = yemot.upload(store.path(job_id, "wav").read_bytes(), req.folder, req.filename.strip(), req.overwrite)
-        meta.update(yemot_path=saved, status="× ×©××¨ ×××××ª ×××©××")
+        meta.update(yemot_path=saved, status="נשמר בימות המשיח")
     except yemot.YemotError as e:
-        meta["status"] = f"×××¢××× × ××©××: {e}"
+        meta["status"] = f"ההעלאה נכשלה: {e}"
         store.save(meta)
         raise HTTPException(502, str(e))
     store.save(meta)
