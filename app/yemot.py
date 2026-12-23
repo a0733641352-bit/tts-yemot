@@ -18,7 +18,7 @@ def check_folder(folder: str) -> str:
     if folder == "ivr2:":
         folder = "ivr2:/"
     if not FOLDER_RE.fullmatch(folder):
-        raise YemotError("× ×ª×× ×©×××× ×× ×ª×§××. ×××××: ivr2:/1/2")
+        raise YemotError("נתיב שלוחה לא תקין. דוגמה: ivr2:/1/2")
     return folder
 
 def _transient(e):
@@ -28,10 +28,10 @@ def _transient(e):
 
 def _call(action, data, files=None):
     if not config.YEMOT_TOKEN:
-        raise YemotError("××¡×¨ YEMOT_TOKEN")
+        raise YemotError("חסר YEMOT_TOKEN")
 
     def send():
-        # ××××§× × ×©×× ××××£ ×××§×©× ××× ×××ª×××ª, ××× ×©×× ×××¤××¢ ××××××
+        # הטוקן נשלח בגוף הבקשה ולא בכתובת, כדי שלא יופיע בלוגים
         r = httpx.post(f"{config.YEMOT_BASE}/{action}",
                        data={"token": config.YEMOT_TOKEN, **data}, files=files, timeout=90)
         r.raise_for_status()
@@ -40,19 +40,19 @@ def _call(action, data, files=None):
     try:
         res = retry(send, _transient)
     except (httpx.HTTPError, ValueError) as e:
-        raise YemotError(f"×ª×§××ª ×ª×§×©××¨×ª ××× ××××ª ×××©×× ({type(e).__name__})") from None
+        raise YemotError(f"תקלת תקשורת מול ימות המשיח ({type(e).__name__})") from None
     if res.get("responseStatus") != "OK":
         msg = str(res.get("message", res.get("responseStatus"))).replace(config.YEMOT_TOKEN, "***")
         if "MFA" in msg:
-            msg += " â × ××¨×© ×××××ª ××-×©×××: ×¦×¨× API Key ×§×××¢ ××××××¨× ×××ª× ×-YEMOT_TOKEN"
-        raise YemotError(f"××××ª ×××©××: {msg} (×××§× ×× ×××××ª IP ×××¨×©×××ª)")
+            msg += " — נדרש אימות דו-שלבי: צרו API Key קבוע והגדירו אותו ב-YEMOT_TOKEN"
+        raise YemotError(f"ימות המשיח: {msg} (בדקו גם הגבלת IP והרשאות)")
     return res
 
 def list_names(folder: str) -> set[str]:
     res = _call("GetIVR2Dir", {"path": check_folder(folder)})
-    # ××××××ª ××× ×××©×××: ××× × ××ª×©××× (files[].name)
+    # לאימות מול החשבון: מבנה התשובה (files[].name)
     if "files" not in res:
-        raise YemotError("×ª×©×××ª GetIVR2Dir ××× ×¨×©×××ª ×§××¦××")
+        raise YemotError("תשובת GetIVR2Dir ללא רשימת קבצים")
     return {f.get("name", "").lower() for f in res["files"]}
 
 def next_name(names: set[str]) -> str:
@@ -62,17 +62,17 @@ def next_name(names: set[str]) -> str:
 def upload(wav: bytes, folder: str, name: str = "", overwrite: bool = False) -> str:
     folder = check_folder(folder)
     if name and not NAME_RE.fullmatch(name):
-        raise YemotError("×©× ×§×××¥ ×× ×ª×§××. ×××ª×××ª ××× ××××ª, ×¡×¤×¨××ª, _ ×× -, ××¡××××ª .wav")
+        raise YemotError("שם קובץ לא תקין. אותיות באנגלית, ספרות, _ או -, וסיומת .wav")
     if overwrite and not name:
-        raise YemotError("×××¨××¡× ×××× ××¦××× ×©× ×§×××¥")
+        raise YemotError("לדריסה חובה לציין שם קובץ")
     with _lock:
         if not overwrite:
             names = list_names(folder)
             name = name or next_name(names)
             if name.lower() in names:
-                raise YemotError(f"××§×××¥ {name} ×××¨ ×§××× ××©××××")
+                raise YemotError(f"הקובץ {name} כבר קיים בשלוחה")
         path = f"{folder.rstrip('/')}/{name}"
-        # convertAudio=1: ××××ª ××××¨×× ××¤××¨×× ×××¤×× ×
+        # convertAudio=1: ימות ממירים לפורמט טלפוני
         _call("UploadFile", {"path": path, "convertAudio": "1"},
               files={"file": (name, wav, "audio/wav")})
     return path
